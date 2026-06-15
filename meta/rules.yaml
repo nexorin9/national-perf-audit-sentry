@@ -1,0 +1,250 @@
+# =============================================================================
+# 规则骨架样例（meta/rules.yaml）
+# -----------------------------------------------------------------------------
+# 字段说明：
+#   id            : 规则唯一编号，约定前缀 RULE-IT(同表) / RULE-CT(跨表) / RULE-TH(阈值)
+#   name          : 人类可读名称（中文）
+#   rule_type     : intra_table / cross_table / threshold
+#   severity      : info / warn / error / critical（影响排行榜严重度评分）
+#   description   : 规则的业务含义说明
+#   target_indicator : 关联的国考指标编号（可空）
+#   enabled       : 是否启用（默认 true）
+#   tags          : 业务标签，便于按维度筛选
+#
+# 同表规则（intra_table）：在同一 source 内比较 left_field vs right_field
+#   left_source / left_field : 左操作数
+#   right_source / right_field : 右操作数
+#   operator    : "==" / "!=" / "<" / "<=" / ">" / ">="（务必加引号）
+#   tolerance   : |left - right| 的容差（0 表示严格比较）
+#
+# 跨表规则（cross_table）：跨 source 比较 left vs right
+#   字段含义与同表规则一致，典型用法 operator="==" + tolerance
+#
+# 阈值规则（threshold）：对单字段对照 min/max/target
+#   source / field : 被检查的字段
+#   threshold_min  : 区间下界（可空）
+#   threshold_max  : 区间上界（可空）
+#   threshold_target : 目标值（可空）
+#   direction      : in_range / out_of_range / hit_target / higher_better / lower_better
+# =============================================================================
+
+# ---------- 同表规则（intra_table）样例 ----------
+
+- id: RULE-IT-001
+  name: 出院人次应大于等于手术人次
+  rule_type: intra_table
+  severity: error
+  description: "同一数据源内，手术人次不应超过出院人次"
+  target_indicator: K01
+  left_source: emr
+  left_field: discharge_count
+  right_source: emr
+  right_field: surgery_count
+  operator: ">="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+
+- id: RULE-IT-002
+  name: 四级手术例数应小于等于手术总例数
+  rule_type: intra_table
+  severity: warn
+  description: "同一数据源内，四级手术例数不超过手术总例数"
+  target_indicator: K05
+  left_source: emr
+  left_field: surgery_grade4_count
+  right_source: emr
+  right_field: surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+
+- id: RULE-IT-003
+  name: 手术死亡例数应小于等于手术总例数
+  rule_type: intra_table
+  severity: error
+  description: "同一数据源内，手术死亡例数不超过手术总例数"
+  target_indicator: K04
+  left_source: emr
+  left_field: surgery_death_count
+  right_source: emr
+  right_field: surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+
+- id: RULE-IT-004
+  name: 微创手术例数应小于等于手术总例数
+  rule_type: intra_table
+  severity: warn
+  description: "同一数据源内，微创手术例数不超过手术总例数"
+  target_indicator: K13
+  left_source: emr
+  left_field: minimally_invasive_count
+  right_source: emr
+  right_field: surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+
+- id: RULE-IT-005
+  name: 临床路径完成例数应小于等于入径例数
+  rule_type: intra_table
+  severity: warn
+  description: "同一数据源内，临床路径完成例数不超过入径例数"
+  left_source: emr
+  left_field: pathway_complete_count
+  right_source: emr
+  right_field: pathway_entry_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 临床路径
+
+# ---------- 跨表规则（cross_table）样例 ----------
+
+- id: RULE-CT-001
+  name: 国考出院人次与卫统1表出院人次一致
+  rule_type: cross_table
+  severity: error
+  description: "同一年度，国考填报的出院人次与卫统1表口径需一致（容差 5）"
+  target_indicator: K01
+  left_source: national_kpi
+  left_field: K01
+  right_source: weitong
+  right_field: WT1-01
+  operator: "=="
+  tolerance: 5.0
+  enabled: true
+  tags:
+    - 跨表
+    - 卫统
+
+- id: RULE-CT-002
+  name: 国考抢救成功人次与卫统2表一致
+  rule_type: cross_table
+  severity: warn
+  description: "同一年度，国考填报的抢救成功人次与卫统2表需一致（容差 3）"
+  target_indicator: K07
+  left_source: national_kpi
+  left_field: K07
+  right_source: weitong
+  right_field: WT2-01
+  operator: "=="
+  tolerance: 3.0
+  enabled: true
+  tags:
+    - 跨表
+    - 卫统
+
+- id: RULE-CT-003
+  name: 国考病床使用率与 HIS 计算一致
+  rule_type: cross_table
+  severity: warn
+  description: "同一年度，国考填报的病床使用率与 HIS 实际占用床日计算值需一致"
+  target_indicator: Z07
+  left_source: national_kpi
+  left_field: Z07
+  right_source: his
+  right_field: bed_occupancy_rate
+  operator: "=="
+  tolerance: 1.0
+  enabled: true
+  tags:
+    - 跨表
+    - HIS
+
+- id: RULE-CT-004
+  name: 国考资产负债率与财务部门数据一致
+  rule_type: cross_table
+  severity: error
+  description: "同一年度，国考填报的资产负债率与财务部门数据需一致"
+  target_indicator: Z16
+  left_source: national_kpi
+  left_field: Z16
+  right_source: finance
+  right_field: total_debt
+  operator: "=="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 跨表
+    - 财务
+
+# ---------- 阈值规则（threshold）样例 ----------
+
+- id: RULE-TH-001
+  name: 资产负债率应小于等于 70%
+  rule_type: threshold
+  severity: error
+  description: "资产负债率不宜超过 70%"
+  target_indicator: Z16
+  source: national_kpi
+  field: Z16
+  threshold_min: 0.0
+  threshold_max: 70.0
+  direction: in_range
+  enabled: true
+  tags:
+    - 阈值
+    - 财务
+
+- id: RULE-TH-002
+  name: 平均住院日应不超过 10 天
+  rule_type: threshold
+  severity: warn
+  description: "平均住院日参考区间 (0, 10] 天"
+  target_indicator: Z04
+  source: emr
+  field: avg_length_of_stay
+  threshold_min: 0.0
+  threshold_max: 10.0
+  direction: in_range
+  enabled: true
+  tags:
+    - 阈值
+    - 病案首页
+
+- id: RULE-TH-003
+  name: 出院患者手术占比应达到目标值
+  rule_type: threshold
+  severity: info
+  description: "出院患者手术占比目标值约 30%，命中区间 ±5 个百分点"
+  target_indicator: K01
+  source: national_kpi
+  field: K01
+  threshold_target: 30.0
+  direction: hit_target
+  enabled: true
+  tags:
+    - 阈值
+    - 医疗质量
+
+- id: RULE-TH-004
+  name: 医疗服务收入占比应不低于 30%
+  rule_type: threshold
+  severity: warn
+  description: "医疗服务收入占比（剔除药品/材料/检查检验）应不低于 30%"
+  target_indicator: Z12
+  source: national_kpi
+  field: Z12
+  threshold_min: 30.0
+  direction: higher_better
+  enabled: true
+  tags:
+    - 阈值
+    - 运营效率
+
+# 规则总条数：5（同表）+ 4（跨表）+ 4（阈值）= 13 条样例

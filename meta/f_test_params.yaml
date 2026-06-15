@@ -1,0 +1,53 @@
+# F-test 方差突变检测参数
+#
+# 适用范围：5 年国考/卫统/院内源时序数据，发现方差（波动率）的突变点。
+# 实务触发：填报口径更换、统计口径调整、归类规则改动等让指标波动率突增/突降。
+#
+# 配置层级：
+#   defaults           → 全局默认（所有指标生效）
+#   indicators.<code>  → per-indicator 覆盖
+#
+# 字段说明：
+#   alpha              显著性水平 α（5% 是工业惯例）；p ≤ α 视为突变
+#   min_segment_size   任一段最少有效点数（5 年时序下至少留 2 个点）
+#   side               increase（检测方差增大）/ decrease（检测方差缩小）/
+#                      two（双边，取 max F 比值）
+#   min_points         触发所需的整体有效点总数（默认 4）
+defaults:
+  alpha: 0.05
+  min_segment_size: 2
+  side: two
+  min_points: 4
+
+# Per-indicator 覆盖
+#
+# - K01 出院人次：填报口径较稳，方差突增常因归类规则调整 → increase
+# - K05 住院死亡率：正常波动相对小，突增需要警惕（填报不规整/口径更换）→ increase
+# - K07 抢救成功率：下降（方差缩小）也可能异常，但更关注波动增大 → increase
+# - K10 手术并发症发生率：填报规范突然放松会让方差突增 → increase
+# - Z02 床位使用率：正常床位周转稳定，方差突增意味波动加大 → two
+# - Z13 门诊次均费用：突然变贵或变便宜都会引起方差变化 → two
+# - Z14 住院次均费用：同上 → two
+# - M01 门诊患者满意度：方差突增可能意味服务体验不稳定 → two
+# - M02 住院患者满意度：同上 → two
+indicators:
+  K01:
+    side: increase
+  K05:
+    side: increase
+    alpha: 0.10
+  K07:
+    side: increase
+  K10:
+    side: increase
+    alpha: 0.10
+  Z02:
+    side: two
+  Z13:
+    side: two
+  Z14:
+    side: two
+  M01:
+    side: two
+  M02:
+    side: two

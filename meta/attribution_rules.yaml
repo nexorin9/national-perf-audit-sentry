@@ -1,0 +1,240 @@
+# ============================================================================
+# 异常归因规则（任务 17 — 规则版归因器）
+# ============================================================================
+#
+# 设计：纯规则版（无 LLM），按 anomaly_type 分类 → 启发式拼接归因结论。
+# 优先级 priority 数字越小越靠前；可在 CLI / 报告里按需启用/禁用。
+#
+# 归因类型（attribution_type 取值）：
+#   - source_inconsistency  ：跨源口径不一致（勾稽）
+#   - timeseries_drift      ：时序均值持续漂移（CUSUM / EWMA）
+#   - variance_change       ：时序方差突变（F-test）
+#   - sudden_jump           ：单点 / 同比 / 环比剧烈跳变
+#   - missing               ：该年度该指标无数据
+#   - threshold_breach      ：阈值越界
+#   - unit_anomaly          ：单位异常（与指标 meta 不一致）
+#   - rule_change           ：疑似填报规则 / 口径改版
+#   - data_pipeline         ：数据源切换 / 接口异常
+#   - manual_review         ：未明归因，转人工复核
+#
+# reason 模板支持 {field} / {value} / {rd_pct} / {z} / {h} / {source} 等占位符，
+# 实际渲染由 src/attribution.py 完成。
+# ============================================================================
+
+defaults:
+  # 严重度等级 → 默认归因（兜底）
+  severity_to_attribution:
+    info:
+      - manual_review
+    warn:
+      - manual_review
+    error:
+      - data_pipeline
+      - manual_review
+    critical:
+      - data_pipeline
+      - rule_change
+      - manual_review
+
+# ----------------------------------------------------------------------------
+# 按 anomaly_type 分类的归因规则
+# ----------------------------------------------------------------------------
+
+reconciliation:    # 勾稽违规
+  - attribution_type: source_inconsistency
+    priority: 1
+    condition: cross_source        # 触发条件：左右来源不同
+    reason: "跨源口径不一致：{left_source}.{left_field} vs {right_source}.{right_field}"
+    tags: [data_pipeline]
+
+  - attribution_type: source_inconsistency
+    priority: 2
+    condition: relative_diff_gt_5pct
+    reason: "相对差异 {rd_pct} 超过 5% 容忍线，疑似分母归一或换算口径不同"
+    tags: [data_pipeline, field_mapping]
+
+  - attribution_type: unit_anomaly
+    priority: 3
+    condition: relative_diff_large_and_amount
+    reason: "绝对差 {abs_diff} 较大（> 10000），疑似单位未换算（元 vs 万元）"
+    tags: [field_mapping, unit]
+
+  - attribution_type: threshold_breach
+    priority: 4
+    condition: severity_high
+    reason: "高严重度（{severity}）勾稽违规，需立即复核源数据"
+    tags: [manual_review]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "勾稽违规未明归因，需人工核对原始数据与字段定义"
+    tags: [fallback]
+
+
+cusum:    # CUSUM 漂移
+  - attribution_type: timeseries_drift
+    priority: 1
+    condition: magnitude_present
+    reason: "时序均值出现持续漂移（幅度 {magnitude}），越过 CUSUM 控制限 h={h}"
+    tags: [spc, drift]
+
+  - attribution_type: timeseries_drift
+    priority: 2
+    reason: "时序均值漂移，疑似指标规则改版 / 填报口径变更 / 数据源切换"
+    tags: [rule_change, data_pipeline]
+
+  - attribution_type: rule_change
+    priority: 3
+    condition: side_upper_higher_better
+    reason: "上漂且指标为「越高越好」方向（如死亡率/并发症率），需立即关注"
+    tags: [kpi_direction, critical]
+
+  - attribution_type: rule_change
+    priority: 4
+    condition: side_lower_lower_better
+    reason: "下漂且指标为「越低越好」方向（如抢救成功率/满意度），需立即关注"
+    tags: [kpi_direction, critical]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "CUSUM 漂移未明归因，建议结合同期政策与口径变更综合判断"
+    tags: [fallback]
+
+
+ewma:    # EWMA 位移
+  - attribution_type: timeseries_drift
+    priority: 1
+    condition: magnitude_present
+    reason: "EWMA 检测到持续小幅偏移（累计幅度 {magnitude}）"
+    tags: [spc, drift]
+
+  - attribution_type: timeseries_drift
+    priority: 2
+    reason: "时序均值小幅但持续偏移，疑似指标规则改版 / 填报口径变更 / 数据源切换"
+    tags: [rule_change, data_pipeline]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "EWMA 位移未明归因，建议结合同期政策与口径变更综合判断"
+    tags: [fallback]
+
+
+variance_change:    # 方差突变
+  - attribution_type: variance_change
+    priority: 1
+    condition: side_increase
+    reason: "时序方差显著上升（比率 {ratio}），数据稳定性下降"
+    tags: [spc, variance]
+
+  - attribution_type: variance_change
+    priority: 2
+    condition: side_decrease
+    reason: "时序方差显著下降（比率 {ratio}），疑似填报口径收紧或筛选规则变严"
+    tags: [spc, variance, rule_change]
+
+  - attribution_type: data_pipeline
+    priority: 3
+    reason: "方差突变可能由数据源切换 / 接口异常 / 抽样口径调整导致"
+    tags: [pipeline]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "方差突变未明归因，建议人工核对数据源与抽样规则"
+    tags: [fallback]
+
+
+yoy_jump:    # 同比跳变
+  - attribution_type: sudden_jump
+    priority: 1
+    condition: z_present
+    reason: "同比剧烈跳变（z={z}），已超过 {threshold} 倍标准差"
+    tags: [spc, jump]
+
+  - attribution_type: sudden_jump
+    priority: 2
+    reason: "同比跳变可能由一次性事件 / 填报错误 / 临时政策影响导致"
+    tags: [event, rule_change]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "同比跳变未明归因，建议核对同期院内重大事项 / 政策变动"
+    tags: [fallback]
+
+
+mom_jump:    # 环比跳变
+  - attribution_type: sudden_jump
+    priority: 1
+    condition: z_present
+    reason: "环比剧烈跳变（z={z}），已超过 {threshold} 倍标准差"
+    tags: [spc, jump]
+
+  - attribution_type: sudden_jump
+    priority: 2
+    reason: "环比跳变可能由月度数据采集异常 / 临时关停 / 政策影响导致"
+    tags: [event, data_pipeline]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "环比跳变未明归因，建议核对当月数据采集与填报情况"
+    tags: [fallback]
+
+
+jump:    # 单点跳跃（robust MAD）
+  - attribution_type: sudden_jump
+    priority: 1
+    condition: z_present
+    reason: "单点跳跃（|z|={z}），与历史稳健中位数显著偏离"
+    tags: [spc, jump, outlier]
+
+  - attribution_type: sudden_jump
+    priority: 2
+    reason: "单点跳跃可能由一次性事件 / 填报错误 / 数据录入异常导致"
+    tags: [event, data_quality]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "单点跳跃未明归因，建议核对当点填报与数据源"
+    tags: [fallback]
+
+
+missing:    # 数据缺失
+  - attribution_type: missing
+    priority: 1
+    reason: "该年度该指标在 national_kpi_facts 中无值"
+    tags: [data_quality]
+
+  - attribution_type: data_pipeline
+    priority: 2
+    reason: "可能为数据上报链路中断 / 填报漏项 / 院端系统未对接"
+    tags: [pipeline, reporting]
+
+  - attribution_type: manual_review
+    priority: 99
+    reason: "数据缺失需立即联系填报人 / 信息科核对上报链路"
+    tags: [fallback]
+
+
+# ----------------------------------------------------------------------------
+# 通用 fallback（按 severity 兜底）
+# ----------------------------------------------------------------------------
+fallback:
+  - attribution_type: manual_review
+    priority: 999
+    reason: "未识别归因，建议人工复核"
+    tags: [fallback]
+
+
+# ----------------------------------------------------------------------------
+# 归因摘要标题（用于 Markdown 简报 / 排行榜 / HTML 看板）
+# ----------------------------------------------------------------------------
+attribution_titles:
+  source_inconsistency: "跨源口径不一致"
+  timeseries_drift:     "时序均值漂移"
+  variance_change:      "时序方差突变"
+  sudden_jump:          "突发剧烈跳变"
+  missing:              "数据缺失"
+  threshold_breach:     "阈值越界"
+  unit_anomaly:         "单位异常"
+  rule_change:          "疑似规则改版"
+  data_pipeline:        "数据源 / 管道问题"
+  manual_review:        "需人工复核"

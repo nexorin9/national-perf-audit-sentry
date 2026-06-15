@@ -1,0 +1,236 @@
+{# -----------------------------------------------------------------
+   公立医院国考（公立医院绩效考核）报表自检 — Markdown 简报模板
+   - 章节固定：摘要 / 同表勾稽 / 跨表勾稽 / 跨年异常 / 排行榜 /
+               工具自检（可选）/ 下一年预测（可选）/ 整改清单 / 附录
+   - 渲染时所有变量由 src.report.build_markdown_report 注入
+   - autoescape 关闭（Markdown 文本无需 HTML 转义）
+   ----------------------------------------------------------------- #}
+# 公立医院国考报表自检 — {{ summary.year }} 年简报
+
+> 生成时间：{{ generated_at }}
+> 适用场景：院长办公会 / 医务科周会 / 信息科例会
+> 本简报由 `national-perf-audit-sentry` 自动生成，包含同表勾稽、跨表勾稽、
+> 跨年 SPC（CUSUM/EWMA/方差/断崖）、TOP N 排行榜、工具自检、下一年预测
+> 与整改清单八大模块。
+
+---
+
+## 一、摘要（Executive Summary）
+
+- **审计年度**：{{ summary.year }}
+- **共发现异常**：**{{ summary.total_anomalies }}** 条
+- **扫描指标数**：{{ summary.indicators_scanned }} 个（涉及国考 55 项中的若干）
+- **TOP N 排行榜条数**：{{ summary.top_n }} 条
+- **TOP 中 P0 级（严重）**：{{ summary.top_p0_count }} 条
+{%- if summary.meta_coverage_pct is not none %}
+- **元数据覆盖率**：{{ "%.1f"|format(summary.meta_coverage_pct) }}%
+  （已落库 facts 指标 / 应有指标；详见工具自检）
+- **工具自检状态**：{{ summary.meta_status or '—' }}
+{%- endif %}
+{%- if summary.forecast_notes %}
+- **预测提示**：
+{%- for note in summary.forecast_notes %}
+  - {{ note }}
+{%- endfor %}
+{%- endif %}
+
+### 1.1 按异常类型分布
+
+| 异常类型 | 数量 |
+|----------|-----:|
+{%- for t in summary.by_type %}
+| {{ t.type_cn }}（{{ t.type }}） | {{ t.count }} |
+{%- endfor %}
+{%- if not summary.by_type %}
+| _无数据_ | 0 |
+{%- endif %}
+
+### 1.2 按严重度分档
+
+| 分档 | 阈值 | 数量 |
+|------|------|-----:|
+{%- for b in summary.by_band %}
+| {{ b.band }} | {{ {'low':'< 3','medium':'3-6','high':'6-8','critical':'≥ 8'}[b.band] }} | {{ b.count }} |
+{%- endfor %}
+
+### 1.3 已生成章节
+
+{%- for s in summary.sections_present %}
+- ✓ {{ s }}
+{%- endfor %}
+
+---
+
+## 二、同表勾稽异常（Intra-table Reconciliation）
+
+{%- if intra_section.rows %}
+**共 {{ intra_section.count }} 条违规**，按严重度降序展示前 50 条。
+
+| 指标 | 名称 | 维度 | 责任科室 | 规则 | 严重度 | 分档 | 归因说明 |
+|------|------|------|----------|------|------:|------|----------|
+{%- for r in intra_section.rows[:50] %}
+| {{ r.indicator_code }} | {{ r.indicator_name or '—' }} | {{ r.dimension_cn or '—' }} | {{ r.responsible_dept or '—' }} | `{{ r.rule_id or '—' }}` | {{ "%.2f"|format(r.severity) }} | {{ r.band }} | {{ r.attribution_text or '—' }} |
+{%- endfor %}
+{%- else %}
+_本年同表勾稽无违规。_
+{%- endif %}
+
+---
+
+## 三、跨表勾稽异常（Cross-table Reconciliation）
+
+{%- if cross_section.rows %}
+**共 {{ cross_section.count }} 条违规**，按严重度降序展示前 50 条。
+
+| 指标 | 名称 | 维度 | 责任科室 | 规则 | 严重度 | 分档 | 归因说明 |
+|------|------|------|----------|------|------:|------|----------|
+{%- for r in cross_section.rows[:50] %}
+| {{ r.indicator_code }} | {{ r.indicator_name or '—' }} | {{ r.dimension_cn or '—' }} | {{ r.responsible_dept or '—' }} | `{{ r.rule_id or '—' }}` | {{ "%.2f"|format(r.severity) }} | {{ r.band }} | {{ r.attribution_text or '—' }} |
+{%- endfor %}
+{%- else %}
+_本年跨表勾稽无违规。_
+{%- endif %}
+
+---
+
+## 四、跨年异常（Time-series SPC）
+
+**共 {{ timeseries_section.count }} 条异常**，按异常类型分小节展示。
+
+{%- for sub in timeseries_section.sub_sections %}
+### 4.{{ loop.index }} {{ sub.anomaly_type_cn }}（{{ sub.anomaly_type }}）
+
+**{{ sub.count }} 条**，按严重度降序：
+
+| 指标 | 名称 | 维度 | 责任科室 | 严重度 | 分档 | 归因说明 |
+|------|------|------|----------|------:|------|----------|
+{%- for r in sub.rows[:30] %}
+| {{ r.indicator_code }} | {{ r.indicator_name or '—' }} | {{ r.dimension_cn or '—' }} | {{ r.responsible_dept or '—' }} | {{ "%.2f"|format(r.severity) }} | {{ r.band }} | {{ r.attribution_text or '—' }} |
+{%- endfor %}
+{%- if sub.rows|length > 30 %}
+_…另有 {{ sub.rows|length - 30 }} 条已截断。_
+{%- endif %}
+{%- endfor %}
+{%- if not timeseries_section.sub_sections %}
+_本年跨年 SPC 无异常。_
+{%- endif %}
+
+---
+
+## 五、TOP N 不自洽排行榜
+
+**扫描异常总数：{{ ranking_section.total_scanned }} 条**
+**聚合指标数：{{ ranking_section.indicators_aggregated }} 个**
+**按整改优先级分布**：P0 = {{ ranking_section.by_priority.get('P0', 0) }}，P1 = {{ ranking_section.by_priority.get('P1', 0) }}，P2 = {{ ranking_section.by_priority.get('P2', 0) }}，P3 = {{ ranking_section.by_priority.get('P3', 0) }}
+
+| 排名 | 指标 | 名称 | 维度 | 责任科室 | 异常类型 | 最严重度 | 累计严重度 | 次数 | 优先级 | 涉及年份 |
+|-----:|------|------|------|----------|----------|------:|------:|----:|------|----------|
+{%- for r in ranking_section.rows %}
+| {{ r.rank }} | {{ r.indicator_code }} | {{ r.indicator_name or '—' }} | {{ r.dimension_cn or '—' }} | {{ r.responsible_dept or '—' }} | {{ r.anomaly_type_cn }}（{{ r.anomaly_type }}） | {{ "%.2f"|format(r.max_severity) }} | {{ "%.2f"|format(r.sum_severity) }} | {{ r.count }} | {{ r.fix_priority }} | {{ r.years|join(', ') }} |
+{%- endfor %}
+{%- if not ranking_section.rows %}
+| _无数据_ |  |  |  |  |  |  |  |  |  |  |
+{%- endif %}
+
+---
+
+{%- if meta_audit_section.present %}
+## 六、工具自检（Meta-audit）
+
+> 反向创意「主体客体互换」—— 对自检工具本身做体检。
+
+| 项目 | 数值 |
+|------|------:|
+| 整体状态 | **{{ meta_audit_section.status }}** |
+| 元数据覆盖率 | {{ "%.1f"|format(meta_audit_section.coverage_pct) }}% |
+| 已落库指标 / 应有指标 | {{ meta_audit_section.in_facts }} / {{ meta_audit_section.expected }} |
+| 元数据配置指标数 | {{ meta_audit_section.in_meta }} |
+| 规则触发率（近 N 年） | {{ "%.1f"|format(meta_audit_section.trigger_rate_pct) }}% |
+| 已被触发的规则数 | {{ meta_audit_section.rules_triggered_recently }} |
+{%- if meta_audit_section.consistency_jaccard is not none %}
+| 报告一致性（Jaccard） | {{ "%.2f"|format(meta_audit_section.consistency_jaccard) }}（{{ meta_audit_section.consistency_status }}） |
+{%- endif %}
+
+{%- if meta_audit_section.notes %}
+### 6.1 自检备注
+
+{%- for n in meta_audit_section.notes %}
+- {{ n }}
+{%- endfor %}
+{%- endif %}
+
+---
+{%- endif %}
+
+{%- if forecast_section.present %}
+## 七、下一年预测（{{ forecast_section.target_year }} 年）
+
+> 反向创意「输入输出互换」—— 用历史时序预演下一年填报值。
+> 方法：**{{ forecast_section.method }}**　置信系数 z = {{ "%.2f"|format(forecast_section.confidence) }}
+
+- **覆盖指标数**：{{ forecast_section.n_indicators }}
+- **有历史可预测**：{{ forecast_section.n_with_history }}
+- **跳过（无历史）**：{{ forecast_section.n_skipped }}
+
+{%- if forecast_section.notes %}
+### 7.1 预测提示
+
+{%- for n in forecast_section.notes %}
+- {{ n }}
+{%- endfor %}
+{%- endif %}
+
+### 7.2 预测明细（按 forecast_value 降序）
+
+| 指标 | 名称 | 维度 | 责任科室 | 单位 | 历史末年 | 预测年 | 预测值 | 区间下限 | 区间上限 |
+|------|------|------|----------|------|--------:|------:|------:|------:|------:|
+{%- for f in forecast_section.forecasts %}
+| {{ f.code }} | {{ f.name or '—' }} | {{ f.dimension_cn or '—' }} | {{ f.dept or '—' }} | {{ f.unit or '—' }} | {{ f.history_years[-1] if f.history_years else '—' }} | {{ f.forecast_year }} | {{ "%.2f"|format(f.forecast_value) if f.forecast_value is not none else '—' }} | {{ "%.2f"|format(f.lower) if f.lower is not none else '—' }} | {{ "%.2f"|format(f.upper) if f.upper is not none else '—' }} |
+{%- endfor %}
+{%- if not forecast_section.forecasts %}
+| _无数据_ |  |  |  |  |  |  |  |  |  |
+{%- endif %}
+
+---
+{%- endif %}
+
+## 八、整改清单（按责任科室聚合）
+
+> 反向创意「主体客体互换」—— 把异常归并到责任科室，给出整改优先级与建议。
+> 共涉及 **{{ fix_list.total_depts }}** 个责任科室，下表按"高/严重异常数"降序展示 TOP {{ fix_list.rows|length }}。
+
+| 责任科室 | 异常总数 | 高/严重 | P0 | P1 | P2 | P3 | 最高严重度 | 整改优先级 | 涉及指标 | 整改建议 |
+|----------|------:|------:|---:|---:|---:|---:|------:|------|----------|----------|
+{%- for r in fix_list.rows %}
+| {{ r.dept }} | {{ r.count }} | {{ r.high_critical }} | {{ r.p0 }} | {{ r.p1 }} | {{ r.p2 }} | {{ r.p3 }} | {{ "%.2f"|format(r.max_severity) }} | {{ r.priority }} | {{ r.indicator_names|join('、') or '—' }} | {{ r.suggestion }} |
+{%- endfor %}
+{%- if not fix_list.rows %}
+| _无数据_ |  |  |  |  |  |  |  |  |  |  |
+{%- endif %}
+
+---
+
+## 九、附录
+
+- **审计年度**：{{ appendix.year }}
+- **模板路径**：`{{ appendix.template_path }}`
+{%- if appendix.meta_dir %}
+- **元数据目录**：`{{ appendix.meta_dir }}`
+{%- endif %}
+- **已生成章节**：{{ appendix.sections_present|join('、') }}
+{%- if appendix.sections_skipped %}
+- **跳过章节**（数据 / 配置缺失）：{{ appendix.sections_skipped|join('、') }}
+{%- endif %}
+- **方法说明**：
+  - 同表勾稽：源自 `meta/rules_intra_table.yaml` 18 条规则；
+  - 跨表勾稽：源自 `meta/rules_cross_table.yaml` 10 条规则；
+  - 跨年 SPC：CUSUM（均值漂移）/ EWMA（小偏移）/ F-test（方差突变）/
+    z-score（同比 / 环比 / 单点跳跃）；
+  - 排行榜：按 (指标 × 异常类型) 聚合，按 max_severity → sum_severity →
+    count 排序；
+  - 工具自检：覆盖率 + 规则触发率 + 报告一致性 Jaccard；
+  - 下一年预测：Holt-Winters 阻尼 / 线性回归 / 移动平均 / naive。
+
+---
+
+_本简报由 `national-perf-audit-sentry` 自动生成；非诊疗建议，仅供院内填报复核 / 院长办公会参考。_

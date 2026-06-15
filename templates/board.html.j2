@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公立医院国考报表自检 — {{ summary.year }} 年 HTML 看板</title>
+<style>
+  :root {
+    --c-bg: #f5f7fa;
+    --c-card: #ffffff;
+    --c-border: #dde3ea;
+    --c-text: #1f2937;
+    --c-muted: #6b7280;
+    --c-critical: #e23a3a;
+    --c-high: #ff8a3d;
+    --c-medium: #f6c945;
+    --c-low: #4ea1ff;
+    --c-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--c-bg);
+    color: var(--c-text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.55;
+  }
+  header.page-header {
+    background: linear-gradient(90deg, #1f3b73 0%, #2b5dac 100%);
+    color: #ffffff;
+    padding: 24px 32px;
+    box-shadow: var(--c-shadow);
+  }
+  header.page-header h1 {
+    margin: 0 0 8px 0;
+    font-size: 22px;
+    font-weight: 600;
+  }
+  header.page-header .meta {
+    font-size: 13px;
+    opacity: 0.9;
+  }
+  header.page-header .meta span { margin-right: 18px; }
+  main.container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 24px 32px 64px;
+  }
+  section.card {
+    background: var(--c-card);
+    border: 1px solid var(--c-border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    box-shadow: var(--c-shadow);
+  }
+  section.card h2 {
+    margin: 0 0 12px 0;
+    font-size: 17px;
+    color: #1f3b73;
+    border-bottom: 1px solid var(--c-border);
+    padding-bottom: 8px;
+  }
+  section.card .subtitle {
+    color: var(--c-muted);
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  /* 摘要 KPI */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .kpi-card {
+    background: #f9fafc;
+    border: 1px solid var(--c-border);
+    border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .kpi-card .label {
+    font-size: 12px;
+    color: var(--c-muted);
+    margin-bottom: 4px;
+  }
+  .kpi-card .value {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--c-text);
+  }
+  .kpi-card.critical .value { color: var(--c-critical); }
+  .kpi-card.high .value { color: var(--c-high); }
+  .kpi-card.medium .value { color: var(--c-medium); }
+  .kpi-card.low .value { color: var(--c-low); }
+  /* 图表占位 */
+  .figure-host {
+    width: 100%;
+    min-height: 320px;
+  }
+  .figure-placeholder {
+    background: #f9fafc;
+    border: 1px dashed var(--c-border);
+    color: var(--c-muted);
+    padding: 28px;
+    text-align: center;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  /* 表格 */
+  table.top-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.top-table thead th {
+    background: #eef2f7;
+    color: #1f3b73;
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--c-border);
+  }
+  table.top-table tbody td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #eef0f3;
+  }
+  table.top-table tbody tr:nth-child(even) { background: #fbfcfe; }
+  .priority-pill {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .priority-pill.p0 { background: #fde4e4; color: var(--c-critical); }
+  .priority-pill.p1 { background: #fff0d9; color: #c45a16; }
+  .priority-pill.p2 { background: #fff7cc; color: #8a6d10; }
+  .priority-pill.p3 { background: #e6f0fb; color: #2c66b8; }
+  .severity-pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 4px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .severity-pill.low { background: var(--c-low); }
+  .severity-pill.medium { background: var(--c-medium); color: #553f00; }
+  .severity-pill.high { background: var(--c-high); }
+  .severity-pill.critical { background: var(--c-critical); }
+  footer.page-footer {
+    text-align: center;
+    color: var(--c-muted);
+    font-size: 12px;
+    padding: 24px 0 8px;
+  }
+  footer.page-footer code {
+    background: #eef2f7;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <h1>公立医院国考（公立医院绩效考核）报表自检 — {{ summary.year }} 年 HTML 看板</h1>
+  <div class="meta">
+    <span>生成时间：{{ generated_at }}</span>
+    <span>审计年度：{{ summary.year }}</span>
+    <span>异常总数：<b>{{ summary.total_anomalies }}</b> 条</span>
+    <span>扫描指标：{{ summary.indicators_trend }} 个</span>
+  </div>
+</header>
+
+<main class="container">
+
+<!-- 一、摘要 -->
+<section class="card">
+  <h2>一、摘要（Executive Summary）</h2>
+  <div class="subtitle">同表勾稽 / 跨表勾稽 / 跨年 SPC（CUSUM+EWMA+断崖）三道自检关一次性汇总。</div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card critical">
+      <div class="label">异常总数</div>
+      <div class="value">{{ summary.total_anomalies }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label">趋势展示指标</div>
+      <div class="value">{{ summary.indicators_trend }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label">CUSUM 控制图</div>
+      <div class="value">{{ summary.indicators_cusum }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label">YoY z-score 控制图</div>
+      <div class="value">{{ summary.indicators_zscore }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label">TOP N（按指标聚合）</div>
+      <div class="value">{{ summary.top_total_scanned }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label">TOP 涉及指标</div>
+      <div class="value">{{ summary.top_indicators_aggregated }}</div>
+    </div>
+    <div class="kpi-card high">
+      <div class="label">P0 严重</div>
+      <div class="value">{{ summary.top_by_priority.get('P0', 0) }}</div>
+    </div>
+    <div class="kpi-card medium">
+      <div class="label">P1 高</div>
+      <div class="value">{{ summary.top_by_priority.get('P1', 0) }}</div>
+    </div>
+    <div class="kpi-card low">
+      <div class="label">P2 中</div>
+      <div class="value">{{ summary.top_by_priority.get('P2', 0) }}</div>
+    </div>
+    <div class="kpi-card low">
+      <div class="label">P3 低</div>
+      <div class="value">{{ summary.top_by_priority.get('P3', 0) }}</div>
+    </div>
+  </div>
+
+  <div style="font-size:13px;color:var(--c-muted);">
+    严重度分档：
+    {%- for band_cn, count in summary.by_band_cn.items() %}
+      <b>{{ band_cn }}</b> {{ count }}{% if not loop.last %} / {% endif %}
+    {%- endfor %}
+    ；异常类型分布：
+    {%- for type_cn, count in summary.by_type_cn.items() %}
+      {{ type_cn }} {{ count }}{% if not loop.last %} / {% endif %}
+    {%- endfor %}
+  </div>
+</section>
+
+<!-- 二、多年趋势 -->
+<section class="card">
+  <h2>二、多年趋势（重点指标对比）</h2>
+  <div class="subtitle">同一时间窗内多条 KPI 指标的年度变化，目标年 {{ summary.year }} 以红色虚线高亮。</div>
+  {% if trend.empty %}
+    <div class="figure-placeholder">{{ trend.placeholder }}</div>
+  {% else %}
+    <div id="fig-trend" class="figure-host"></div>
+    <script type="application/json" id="data-trend">{{ trend.json|safe }}</script>
+  {% endif %}
+</section>
+
+<!-- 三、CUSUM 控制图 -->
+{% if cusum %}
+<section class="card">
+  <h2>三、CUSUM 控制图（逐指标展开）</h2>
+  <div class="subtitle">累积和控制图：参考期外的均值持续偏移即触发漂移告警。</div>
+  {% for blk in cusum %}
+    <div style="margin-bottom: 24px;">
+      <h3 style="font-size:14px;color:#1f3b73;margin:0 0 8px 0;">
+        {{ blk.code }} {{ blk.meta.get('name', blk.code) }}
+        <span style="color:var(--c-muted);font-weight:normal;">
+          （单位：{{ blk.meta.get('unit') or '—' }}，责任科室：{{ blk.meta.get('responsible_dept') or '—' }}）
+        </span>
+      </h3>
+      {% if blk.figure.empty %}
+        <div class="figure-placeholder">{{ blk.figure.placeholder }}</div>
+      {% else %}
+        <div id="fig-cusum-{{ loop.index }}" class="figure-host"></div>
+        <script type="application/json" id="data-cusum-{{ loop.index }}">{{ blk.figure.json|safe }}</script>
+      {% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<!-- 四、YoY z-score -->
+{% if zscore %}
+<section class="card">
+  <h2>四、YoY z-score 控制图（同比跳变检测）</h2>
+  <div class="subtitle">逐点 YoY 差分 → 标准化为 z-score；越过阈值（默认 ±2.5）的年份用红色标注。</div>
+  {% for blk in zscore %}
+    <div style="margin-bottom: 24px;">
+      <h3 style="font-size:14px;color:#1f3b73;margin:0 0 8px 0;">
+        {{ blk.code }} {{ blk.meta.get('name', blk.code) }}
+      </h3>
+      {% if blk.figure.empty %}
+        <div class="figure-placeholder">{{ blk.figure.placeholder }}</div>
+      {% else %}
+        <div id="fig-zscore-{{ loop.index }}" class="figure-host"></div>
+        <script type="application/json" id="data-zscore-{{ loop.index }}">{{ blk.figure.json|safe }}</script>
+      {% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<!-- 五、异常散点 -->
+<section class="card">
+  <h2>五、异常散点（年度 × 指标）</h2>
+  <div class="subtitle">把所有异常画在 (year, indicator) 平面上，气泡大小 = 严重度；颜色 = 异常类型。便于一眼看出「年度密度 / 指标密度 / 类型分布」。</div>
+  {% if scatter.empty %}
+    <div class="figure-placeholder">{{ scatter.placeholder }}</div>
+  {% else %}
+    <div id="fig-scatter" class="figure-host"></div>
+    <script type="application/json" id="data-scatter">{{ scatter.json|safe }}</script>
+  {% endif %}
+</section>
+
+<!-- 六、TOP N 排行榜 -->
+{% if top.rows %}
+<section class="card">
+  <h2>六、TOP N 不自洽排行榜</h2>
+  <div class="subtitle">按 (指标, 异常类型) 聚合：max severity DESC、sum severity DESC、count DESC 排序；整改优先级按 P0/P1/P2/P3 分级。</div>
+  <table class="top-table">
+    <thead>
+      <tr>
+        <th>排名</th>
+        <th>指标</th>
+        <th>异常类型</th>
+        <th>严重度（max / sum）</th>
+        <th>条数</th>
+        <th>优先级</th>
+        <th>责任科室</th>
+        <th>年份</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for row in top.rows %}
+        <tr>
+          <td>{{ row.rank }}</td>
+          <td>
+            <b>{{ row.indicator_code }}</b>
+            <span style="color:var(--c-muted);">{{ row.indicator_name }}</span>
+          </td>
+          <td>{{ row.anomaly_type_cn }}</td>
+          <td>
+            <span class="severity-pill {{ row.severity_band | default('low') }}">
+              {{ "%.2f"|format(row.max_severity) }}
+            </span>
+            / {{ "%.2f"|format(row.sum_severity) }}
+          </td>
+          <td>{{ row.count }}</td>
+          <td>
+            <span class="priority-pill {{ row.fix_priority | lower }}">{{ row.fix_priority }}</span>
+          </td>
+          <td>{{ row.responsible_dept or '—' }}</td>
+          <td style="font-size:11px;color:var(--c-muted);">
+            {%- for y in row.years %}{{ y }}{% if not loop.last %} / {% endif %}{%- endfor %}
+          </td>
+        </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<!-- 七、工具自检 -->
+{% if summary.meta_status and summary.meta_status != '—' %}
+<section class="card">
+  <h2>七、工具自检</h2>
+  <div class="subtitle">对自检工具本身做体检：指标覆盖率 / 规则触发率 / 报告一致性。</div>
+  <ul style="font-size:13px;">
+    <li>工具自检状态：<b>{{ summary.meta_status }}</b></li>
+    {% if summary.meta_coverage_pct is not none %}
+      <li>指标覆盖率：{{ "%.1f"|format(summary.meta_coverage_pct) }}%（已落库 facts 指标 / 应有指标）</li>
+    {% endif %}
+    {% if summary.meta_jaccard is not none %}
+      <li>报告一致性（Jaccard）：{{ "%.2f"|format(summary.meta_jaccard) }}</li>
+    {% endif %}
+  </ul>
+</section>
+{% endif %}
+
+<!-- 八、下一年预测 -->
+{% if summary.forecast_n_indicators and summary.forecast_n_indicators > 0 %}
+<section class="card">
+  <h2>八、下一年填报预测（反向创意：输入↔输出）</h2>
+  <div class="subtitle">基于历史时序预测 {{ summary.forecast_target_year or (summary.year + 1) }} 年的填报值（方法：{{ summary.forecast_method or 'holt_winters' }}）。仅供院领导 / 绩效办对照参考，不作为定稿。</div>
+  <ul style="font-size:13px;">
+    <li>共预测指标：<b>{{ summary.forecast_n_indicators }}</b> 个</li>
+    <li>有有效历史的指标：<b>{{ summary.forecast_n_with_history }}</b> 个</li>
+  </ul>
+</section>
+{% endif %}
+
+<!-- 九、附录 -->
+<section class="card">
+  <h2>九、附录</h2>
+  <div class="subtitle">本看板由 <code>national-perf-audit-sentry</code> 自动生成；所有图表数据均来自同一次审计结果，可放心粘贴进办公会 PPT。</div>
+  <ul style="font-size:13px;color:var(--c-muted);">
+    <li>图表渲染：Plotly.js（CDN: {{ plotly_cdn }}）</li>
+    <li>数据来源：同表勾稽 + 跨表勾稽 + 跨年 SPC（CUSUM / EWMA / 方差 / 断崖）</li>
+    <li>排序键：max_severity DESC → sum_severity DESC → count DESC → indicator_code ASC</li>
+    <li>优先级阈值：P0 ≥ 8 / P1 ≥ 6 / P2 ≥ 3 / P3 &lt; 3</li>
+  </ul>
+</section>
+
+</main>
+
+<footer class="page-footer">
+  本看板由 <code>national-perf-audit-sentry</code> 自动生成 · 适用于院长办公会 / 医务科周会 / 信息科例会
+</footer>
+
+<script src="{{ plotly_cdn }}"></script>
+<script>
+(function () {
+  // 解析并渲染所有 Plotly JSON
+  var renderOne = function (hostId, dataId) {
+    var host = document.getElementById(hostId);
+    var dataEl = document.getElementById(dataId);
+    if (!host || !dataEl) { return; }
+    try {
+      var fig = JSON.parse(dataEl.textContent);
+      Plotly.newPlot(host, fig.data, fig.layout, {displayModeBar: true, responsive: true});
+    } catch (e) {
+      host.innerHTML = '<div class="figure-placeholder">图表解析失败：' + (e && e.message ? e.message : e) + '</div>';
+    }
+  };
+
+  renderOne('fig-trend', 'data-trend');
+  renderOne('fig-scatter', 'data-scatter');
+
+  // CUSUM 与 zscore 多图
+  document.querySelectorAll('[id^="fig-cusum-"]').forEach(function (host) {
+    var idx = host.id.replace('fig-cusum-', '');
+    renderOne(host.id, 'data-cusum-' + idx);
+  });
+  document.querySelectorAll('[id^="fig-zscore-"]').forEach(function (host) {
+    var idx = host.id.replace('fig-zscore-', '');
+    renderOne(host.id, 'data-zscore-' + idx);
+  });
+})();
+</script>
+</body>
+</html>

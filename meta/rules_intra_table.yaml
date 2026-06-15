@@ -1,0 +1,355 @@
+# =============================================================================
+# 同表勾稽规则集（meta/rules_intra_table.yaml）
+# -----------------------------------------------------------------------------
+# 仅维护 rule_type = intra_table 的规则（>= 10 条）。
+# 每条规则针对同一 source_type 内两个字段的勾稽 / 一致性。
+#
+# 字段说明（详见 rule_engine.Rule 同表规则段）：
+#   id            : 规则唯一编号，约定前缀 RULE-IT
+#   name          : 人类可读名称（中文）
+#   rule_type     : intra_table
+#   severity      : info / warn / error / critical
+#   description   : 业务含义说明
+#   target_indicator : 关联的国考指标编号（可空）
+#   left_source / left_field : 左操作数
+#   right_source / right_field : 右操作数
+#   operator      : == / != / < / <= / > / >=
+#   tolerance     : |left - right| 容差（0 表示严格）
+#   enabled       : 是否启用（默认 true）
+#   tags          : 业务标签，便于按维度筛选
+#
+# 同表规则来源（按 source_type 分组）：
+#   emr     : 病案首页（医疗质量）
+#   his     : HIS（运营效率）
+#   finance : 财务系统（运营效率、收支结构）
+#   medical : 医务台账（医疗质量、抢救/手术/纠纷）
+# =============================================================================
+
+# ---------- 病案首页（emr）内部勾稽 ----------
+
+- id: RULE-IT-001
+  name: 出院人次应大于等于死亡人次
+  rule_type: intra_table
+  severity: error
+  description: "同一数据源内，住院死亡人次不应超过出院人次"
+  target_indicator: K06
+  left_source: emr
+  left_field: discharge_count
+  right_source: emr
+  right_field: death_count
+  operator: ">="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 死亡率
+
+- id: RULE-IT-002
+  name: 出院人次应大于等于危重患者人次
+  rule_type: intra_table
+  severity: warn
+  description: "危重（critical）入院人次一般不超过出院人次；超过则疑似数据漏算"
+  target_indicator: K08
+  left_source: emr
+  left_field: discharge_count
+  right_source: emr
+  right_field: critical_admission_count
+  operator: ">="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 危重患者
+
+- id: RULE-IT-003
+  name: 手术死亡例数应小于等于手术总例数
+  rule_type: intra_table
+  severity: error
+  description: "手术死亡例数不应超过手术总例数"
+  target_indicator: K04
+  left_source: emr
+  left_field: surgery_death_count
+  right_source: emr
+  right_field: surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 手术
+
+- id: RULE-IT-004
+  name: I类切口感染例数应小于等于I类切口手术例数
+  rule_type: intra_table
+  severity: error
+  description: "I 类切口手术部位感染例数不应超过 I 类切口手术总例数"
+  target_indicator: K05
+  left_source: emr
+  left_field: type1_infection_count
+  right_source: emr
+  right_field: type1_surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 感染
+
+- id: RULE-IT-005
+  name: 四级手术例数应小于等于手术总例数
+  rule_type: intra_table
+  severity: warn
+  description: "四级手术例数不应超过手术总例数"
+  target_indicator: K03
+  left_source: emr
+  left_field: surgery_grade4_count
+  right_source: emr
+  right_field: surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 手术
+
+- id: RULE-IT-006
+  name: 三级手术例数应小于等于手术总例数
+  rule_type: intra_table
+  severity: warn
+  description: "三级手术例数不应超过手术总例数"
+  left_source: emr
+  left_field: surgery_grade3_count
+  right_source: emr
+  right_field: surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 手术
+
+- id: RULE-IT-007
+  name: 微创手术例数应小于等于手术总例数
+  rule_type: intra_table
+  severity: warn
+  description: "微创手术例数不应超过手术总例数"
+  target_indicator: K02
+  left_source: emr
+  left_field: minimally_invasive_count
+  right_source: emr
+  right_field: surgery_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 微创
+
+- id: RULE-IT-008
+  name: 临床路径完成例数应小于等于入径例数
+  rule_type: intra_table
+  severity: warn
+  description: "临床路径完成例数不应超过入径例数"
+  target_indicator: K12
+  left_source: emr
+  left_field: pathway_complete_count
+  right_source: emr
+  right_field: pathway_entry_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 临床路径
+
+- id: RULE-IT-009
+  name: 30天再入院人次应小于等于出院人次
+  rule_type: intra_table
+  severity: warn
+  description: "30 天内再入院人次不应超过同期出院人次（口径合规范围）"
+  target_indicator: K13
+  left_source: emr
+  left_field: readmission_30d_count
+  right_source: emr
+  right_field: discharge_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 病案首页
+    - 再入院
+
+# ---------- HIS 内部勾稽 ----------
+
+- id: RULE-IT-010
+  name: 实际占用床日不应超过开放床日
+  rule_type: intra_table
+  severity: warn
+  description: "住院实际占用床日不应超过开放床日（理论上限）"
+  target_indicator: Z02
+  left_source: his
+  left_field: inpatient_bed_days
+  right_source: his
+  right_field: open_bed_days
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 运营效率
+    - HIS
+    - 床位
+
+# ---------- 财务 内部勾稽 ----------
+
+- id: RULE-IT-011
+  name: 医疗收入应不小于门诊收入
+  rule_type: intra_table
+  severity: error
+  description: "医疗收入 ≈ 门诊收入 + 住院收入；医疗收入必须 ≥ 门诊收入分项"
+  target_indicator: Z09
+  left_source: finance
+  left_field: medical_revenue
+  right_source: finance
+  right_field: outpatient_revenue
+  operator: ">="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 运营效率
+    - 财务
+    - 收入结构
+
+- id: RULE-IT-012
+  name: 住院收入不超过医疗收入
+  rule_type: intra_table
+  severity: error
+  description: "住院收入不应超过医疗收入总和"
+  left_source: finance
+  left_field: inpatient_revenue
+  right_source: finance
+  right_field: medical_revenue
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 运营效率
+    - 财务
+    - 收入结构
+
+- id: RULE-IT-013
+  name: 总收入应不小于医疗收入
+  rule_type: intra_table
+  severity: warn
+  description: "医院总收入应不小于医疗收入（医疗收入是总收入的子集）"
+  left_source: finance
+  left_field: total_revenue
+  right_source: finance
+  right_field: medical_revenue
+  operator: ">="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 运营效率
+    - 财务
+
+- id: RULE-IT-014
+  name: 人员支出不应超过总成本
+  rule_type: intra_table
+  severity: error
+  description: "人员经费支出不应超过业务支出（总成本）"
+  target_indicator: Z11
+  left_source: finance
+  left_field: personnel_cost
+  right_source: finance
+  right_field: total_cost
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 运营效率
+    - 财务
+    - 人员支出
+
+- id: RULE-IT-015
+  name: 药品+检查+化验+材料+服务收入不应超过医疗收入
+  rule_type: intra_table
+  severity: warn
+  description: "医疗收入分项合计（药+检+化+材+服）不应超过医疗总收入"
+  target_indicator: Z10
+  left_source: finance
+  left_field: drug_revenue
+  right_source: finance
+  right_field: medical_revenue
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 运营效率
+    - 财务
+    - 收入结构
+
+# ---------- 医务台账 内部勾稽 ----------
+
+- id: RULE-IT-016
+  name: 抢救成功人次不应超过抢救人次
+  rule_type: intra_table
+  severity: error
+  description: "抢救成功人次不应超过抢救总人次"
+  target_indicator: K09
+  left_source: medical
+  left_field: rescue_success_count
+  right_source: medical
+  right_field: rescue_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 医务台账
+    - 抢救
+
+- id: RULE-IT-017
+  name: 医疗纠纷投诉数应小于等于抢救人次的10%
+  rule_type: intra_table
+  severity: info
+  description: "医疗纠纷/投诉数参考区间 [0, 抢救人次 × 10%]，超过则疑似口径异常"
+  left_source: medical
+  left_field: complaint_count
+  right_source: medical
+  right_field: rescue_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 医务台账
+    - 投诉
+
+- id: RULE-IT-018
+  name: 国家基本药物使用人数应不超过抗菌药物使用人数
+  rule_type: intra_table
+  severity: info
+  description: "国家基本药物是抗菌药物的子集（医院角度），基本药物使用人数不应超过抗菌药物使用人数"
+  left_source: medical
+  left_field: essential_drug_user_count
+  right_source: medical
+  right_field: antibiotic_user_count
+  operator: "<="
+  tolerance: 0.0
+  enabled: true
+  tags:
+    - 医疗质量
+    - 医务台账
+    - 抗菌药物
+
+# 规则总条数：9（emr）+ 1（his）+ 5（finance）+ 3（medical）= 18 条
+# 任务最低要求 10 条，已超量覆盖

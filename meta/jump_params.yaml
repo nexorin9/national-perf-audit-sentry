@@ -1,0 +1,74 @@
+# 断崖式变化检测参数（z-score）
+#
+# 适用范围：5 年国考 / 卫统 / 院内源时序数据，发现「单点跳跃」「同比异常」
+# 「环比异常」三类断崖式变化。
+#
+# 三种 kind：
+#   yoy   同比：values[t] - values[t-1] 的偏离程度，参考窗是历史同比序列
+#   mom   环比：相邻两点差分的偏离程度，参考窗是历史环比序列
+#   jump  单点跳跃：剔除线性趋势后残差的偏离程度
+#
+# 配置层级：
+#   defaults           → 全局默认（所有指标生效）
+#   indicators.<code>  → per-indicator 覆盖
+#
+# 字段说明：
+#   threshold          通用 z 阈值（兜底）
+#   yoy_threshold      同比触发阈值（z 绝对值 ≥ 此值视为偏离）
+#   mom_threshold      环比触发阈值
+#   jump_threshold     断崖触发阈值
+#   baseline_min       同比 / 环比所需历史有效点数
+#   baseline_min_jump  断崖所需整体有效点数
+#
+# 实务阈值参考：
+#   5 年时序下  |z|≥2  视为偏离（warn）
+#              |z|≥2.5 视为显著（error）
+#              |z|≥3   视为断崖式跳跃（critical）
+#   4 年时序下阈值应放宽 0.3~0.5，避免假阴性；3 年时序 baseline_min 建议 ≤ 2。
+defaults:
+  threshold: 3.0
+  yoy_threshold: 2.5
+  mom_threshold: 2.5
+  jump_threshold: 3.0
+  baseline_min: 3
+  baseline_min_jump: 3
+
+# Per-indicator 覆盖
+#
+# - K01 出院人次：填报口径较稳，断崖式变化 → jump_threshold 2.5
+# - K05 住院死亡率：单点跳升需高度警惕（COVID / 重大医疗事件）→ jump 2.0
+# - K07 抢救成功率：跳降比跳升更危险 → jump 2.0
+# - K10 手术并发症发生率：填报放松会让单点跳升 → jump 2.0
+# - K11 I 类切口感染率：突变需排查 → jump 2.0 / yoy 2.0
+# - Z02 床位使用率：突变常因床位调整 → jump 2.5
+# - Z13 门诊次均费用：突然变贵或便宜均异常 → jump 2.5
+# - Z14 住院次均费用：同上 → jump 2.5
+# - M01 门诊患者满意度：跳降敏感 → jump 2.0 / yoy 2.0
+# - M02 住院患者满意度：跳降敏感 → jump 2.0 / yoy 2.0
+indicators:
+  K01:
+    jump_threshold: 2.5
+  K05:
+    jump_threshold: 2.0
+    yoy_threshold: 2.0
+  K07:
+    jump_threshold: 2.0
+    yoy_threshold: 2.0
+  K10:
+    jump_threshold: 2.0
+    yoy_threshold: 2.0
+  K11:
+    jump_threshold: 2.0
+    yoy_threshold: 2.0
+  Z02:
+    jump_threshold: 2.5
+  Z13:
+    jump_threshold: 2.5
+  Z14:
+    jump_threshold: 2.5
+  M01:
+    jump_threshold: 2.0
+    yoy_threshold: 2.0
+  M02:
+    jump_threshold: 2.0
+    yoy_threshold: 2.0

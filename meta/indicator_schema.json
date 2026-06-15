@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "国考指标元数据 Schema",
+  "description": "公立医院绩效考核（国考）55 项指标元数据定义。每个指标包含编号、名称、维度、计算公式、单位、数据类型、来源字段、阈值与版本。",
+  "type": "object",
+  "required": ["code", "name", "dimension", "formula", "unit", "type", "version"],
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "指标编号，例如 K01、Z03",
+      "pattern": "^[A-Z]\\d{2}$"
+    },
+    "name": {
+      "type": "string",
+      "description": "指标中文名称"
+    },
+    "dimension": {
+      "type": "string",
+      "enum": ["medical_quality", "operational_efficiency", "sustainable_development", "satisfaction"],
+      "description": "所属维度：医疗质量/运营效率/持续发展/满意度评价"
+    },
+    "formula": {
+      "type": "string",
+      "description": "计算公式（自然语言 + 数学表达）"
+    },
+    "unit": {
+      "type": "string",
+      "description": "单位，例如 %、人、次、元"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["ratio", "count", "duration", "monetary", "score", "rate"],
+      "description": "数据类型：比率/计数/时长/金额/得分/频率"
+    },
+    "direction": {
+      "type": "string",
+      "enum": ["higher_better", "lower_better", "target"],
+      "description": "方向性：越高越好/越低越好/越接近目标越好"
+    },
+    "sources": {
+      "type": "array",
+      "description": "关联源字段列表（用于跨表勾稽）",
+      "items": {
+        "type": "object",
+        "required": ["source", "field"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": ["national_kpi", "weitong", "emr", "his", "finance", "medical"]
+          },
+          "field": {"type": "string"},
+          "factor": {"type": "number", "default": 1.0},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "description": "告警阈值（与方向性配合使用）",
+      "properties": {
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "target": {"type": "number"}
+      }
+    },
+    "responsible_dept": {
+      "type": "string",
+      "description": "主责科室（医务科/财务/绩效办/护理部/信息科等）"
+    },
+    "weitong_ref": {
+      "type": "string",
+      "description": "卫统表对应编号（卫统1-4表），用于跨表勾稽"
+    },
+    "version": {
+      "type": "string",
+      "description": "国考版本号，例如 2024 / 2023",
+      "pattern": "^20\\d{2}$"
+    },
+    "tags": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "附加标签，例如 [\"重点\", \"排名\", \"公示\"]"
+    }
+  },
+  "additionalProperties": false
+}

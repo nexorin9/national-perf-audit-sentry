@@ -1,0 +1,1002 @@
+# 公立医院绩效考核（国考）55 项指标元数据
+# 维度分布：
+#   medical_quality         医疗质量   28 项
+#   operational_efficiency  运营效率   19 项
+#   sustainable_development 持续发展    4 项
+#   satisfaction           满意度评价  4 项
+# 版本：2024（国考第五版）
+# 数据约定：所有 ratio/rate 单位均为 %，count 单位为人/次，duration 单位为日，monetary 单位为元，score 单位为分
+
+- code: K01
+  name: 出院患者手术占比
+  dimension: medical_quality
+  formula: 手术出院患者人次 / 出院患者总人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: surgery_flag
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 20
+    max: 80
+  responsible_dept: 医务科
+  weitong_ref: 卫统1表-出院患者手术情况
+  version: "2024"
+  tags: [重点, 排名]
+
+- code: K02
+  name: 出院患者微创手术占比
+  dimension: medical_quality
+  formula: 微创手术出院人次 / 出院患者总人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: minimally_invasive_flag
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 15
+    max: 70
+  responsible_dept: 医务科
+  weitong_ref: 卫统1表-出院患者微创手术
+  version: "2024"
+
+- code: K03
+  name: 出院患者四级手术占比
+  dimension: medical_quality
+  formula: 四级手术出院人次 / 出院患者总人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: surgery_grade4_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 10
+    max: 60
+  responsible_dept: 医务科
+  version: "2024"
+  tags: [重点, 排名]
+
+- code: K04
+  name: 手术患者并发症发生率
+  dimension: medical_quality
+  formula: 手术并发症例数 / 手术患者总人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: emr
+      field: complication_count
+    - source: emr
+      field: surgery_count
+  thresholds:
+    min: 0
+    max: 8
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: K05
+  name: I类切口手术部位感染率
+  dimension: medical_quality
+  formula: I类切口感染例数 / I类切口手术例数 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: emr
+      field: type1_infection_count
+    - source: emr
+      field: type1_surgery_count
+  thresholds:
+    min: 0
+    max: 1.5
+  responsible_dept: 院感科
+  version: "2024"
+
+- code: K06
+  name: 抗菌药物使用强度
+  dimension: medical_quality
+  formula: 抗菌药物消耗量(DDDs) / 同期收治患者人天数 × 100
+  unit: DDD/百人天
+  type: rate
+  direction: lower_better
+  sources:
+    - source: his
+      field: antibiotic_ddds
+    - source: his
+      field: patient_days
+  thresholds:
+    min: 0
+    max: 40
+  responsible_dept: 药学部
+  version: "2024"
+  tags: [公示]
+
+- code: K07
+  name: 抗菌药物使用率（住院）
+  dimension: medical_quality
+  formula: 使用抗菌药物出院患者人次 / 出院患者总人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: his
+      field: antibiotic_use_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 0
+    max: 60
+  responsible_dept: 药学部
+  version: "2024"
+
+- code: K08
+  name: 住院患者基本药物使用率
+  dimension: medical_quality
+  formula: 出院患者使用基本药物品种数 / 出院患者使用药物品种总数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: his
+      field: essential_drug_count
+    - source: his
+      field: total_drug_count
+  thresholds:
+    min: 30
+    max: 100
+  responsible_dept: 药学部
+  version: "2024"
+
+- code: K09
+  name: 抢救成功率
+  dimension: medical_quality
+  formula: 抢救成功例数 / 抢救总例数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: medical
+      field: rescue_success_count
+    - source: medical
+      field: rescue_total_count
+  thresholds:
+    min: 70
+    max: 100
+  responsible_dept: 医务科
+  weitong_ref: 卫统2表-抢救情况
+  version: "2024"
+
+- code: K10
+  name: 住院患者死亡率
+  dimension: medical_quality
+  formula: 住院死亡人数 / 出院人数 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: emr
+      field: death_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 0
+    max: 2.0
+  responsible_dept: 医务科
+  version: "2024"
+  tags: [重点]
+
+- code: K11
+  name: 住院患者出院30天内再入院率
+  dimension: medical_quality
+  formula: 30 天内再入院人次 / 出院人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: emr
+      field: readmission_30d_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 0
+    max: 8
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: K12
+  name: 手术患者住院死亡率
+  dimension: medical_quality
+  formula: 手术患者死亡人数 / 手术患者人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: emr
+      field: surgery_death_count
+    - source: emr
+      field: surgery_count
+  thresholds:
+    min: 0
+    max: 2.5
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: K13
+  name: 临床路径完成率
+  dimension: medical_quality
+  formula: 完成临床路径人次 / 入径人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: pathway_complete_count
+    - source: emr
+      field: pathway_entry_count
+  thresholds:
+    min: 50
+    max: 100
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: K14
+  name: 单病种质量控制达标率
+  dimension: medical_quality
+  formula: 单病种达标例数 / 单病种覆盖例数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: disease_qualified_count
+    - source: emr
+      field: disease_total_count
+  thresholds:
+    min: 60
+    max: 100
+  responsible_dept: 质控科
+  version: "2024"
+
+- code: K15
+  name: 大型医用设备检查阳性率
+  dimension: medical_quality
+  formula: 大型设备检查阳性人次 / 大型设备检查总人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: ris
+      field: positive_exam_count
+    - source: ris
+      field: total_exam_count
+  thresholds:
+    min: 50
+    max: 100
+  responsible_dept: 影像科
+  version: "2024"
+
+- code: K16
+  name: 病案首页主要诊断编码正确率
+  dimension: medical_quality
+  formula: 主要诊断编码正确份数 / 出院病案份数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: correct_primary_dx_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 90
+    max: 100
+  responsible_dept: 病案室
+  version: "2024"
+
+- code: K17
+  name: 病案首页手术操作编码正确率
+  dimension: medical_quality
+  formula: 手术编码正确份数 / 出院病案份数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: correct_surgery_code_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 90
+    max: 100
+  responsible_dept: 病案室
+  version: "2024"
+
+- code: K18
+  name: 医疗安全不良事件报告率
+  dimension: medical_quality
+  formula: 报告不良事件例数 / 出院人次 × 1000（每千人）
+  unit: "‰"
+  type: rate
+  direction: higher_better
+  sources:
+    - source: medical
+      field: adverse_event_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 3
+    max: 50
+  responsible_dept: 质控科
+  version: "2024"
+
+- code: K19
+  name: 手术室自动归档完成率
+  dimension: medical_quality
+  formula: 自动归档手术台次 / 手术总台次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: his
+      field: auto_archive_count
+    - source: his
+      field: surgery_count
+  thresholds:
+    min: 70
+    max: 100
+  responsible_dept: 信息科
+  version: "2024"
+
+- code: K20
+  name: 电子病历应用功能水平分级
+  dimension: medical_quality
+  formula: 电子病历应用功能水平分级评分（0-8 级）
+  unit: 级
+  type: score
+  direction: higher_better
+  sources:
+    - source: emr
+      field: emr_level
+  thresholds:
+    min: 4
+    max: 8
+  responsible_dept: 信息科
+  version: "2024"
+
+- code: K21
+  name: 优质护理服务病房覆盖率
+  dimension: medical_quality
+  formula: 优质护理病房数 / 全院病房总数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: medical
+      field: quality_nursing_ward_count
+    - source: medical
+      field: total_ward_count
+  thresholds:
+    min: 80
+    max: 100
+  responsible_dept: 护理部
+  version: "2024"
+
+- code: K22
+  name: 院内 VTE 预防落实率
+  dimension: medical_quality
+  formula: VTE 评估人次 / 入院人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: vte_assess_count
+    - source: emr
+      field: admission_count
+  thresholds:
+    min: 80
+    max: 100
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: K23
+  name: 围手术期预防性抗菌药物使用合理率
+  dimension: medical_quality
+  formula: 围术期合理用药例数 / 围术期用药例数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: peri_op_rational_count
+    - source: emr
+      field: peri_op_total_count
+  thresholds:
+    min: 85
+    max: 100
+  responsible_dept: 药学部
+  version: "2024"
+
+- code: K24
+  name: 住院超过 30 天患者占比
+  dimension: medical_quality
+  formula: 住院超过 30 天人次 / 出院人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: emr
+      field: long_stay_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 0
+    max: 8
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: K25
+  name: DRG 入组率
+  dimension: medical_quality
+  formula: 入 DRG 组出院人次 / 出院人次 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: emr
+      field: drg_grouped_count
+    - source: emr
+      field: discharge_count
+  thresholds:
+    min: 90
+    max: 100
+  responsible_dept: 病案室
+  version: "2024"
+
+- code: K26
+  name: CMI（病例组合指数）
+  dimension: medical_quality
+  formula: Σ(DRG 权重 × 病例数) / 总病例数
+  unit: ""
+  type: score
+  direction: higher_better
+  sources:
+    - source: emr
+      field: cmi_value
+  thresholds:
+    min: 0.8
+    max: 2.0
+  responsible_dept: 病案室
+  version: "2024"
+  tags: [重点, 排名]
+
+- code: K27
+  name: 时间消耗指数
+  dimension: medical_quality
+  formula: Σ(本院 DRG 住院日 / 同区 DRG 平均住院日 × 病例数) / 总病例数
+  unit: ""
+  type: score
+  direction: lower_better
+  sources:
+    - source: emr
+      field: time_efficiency_index
+  thresholds:
+    min: 0.5
+    max: 1.5
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: K28
+  name: 费用消耗指数
+  dimension: medical_quality
+  formula: Σ(本院 DRG 费用 / 同区 DRG 平均费用 × 病例数) / 总病例数
+  unit: ""
+  type: score
+  direction: lower_better
+  sources:
+    - source: emr
+      field: cost_efficiency_index
+  thresholds:
+    min: 0.5
+    max: 1.5
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z01
+  name: 平均住院日
+  dimension: operational_efficiency
+  formula: 出院者占用总床日数 / 出院人次
+  unit: 日
+  type: duration
+  direction: lower_better
+  sources:
+    - source: his
+      field: total_bed_days
+    - source: his
+      field: discharge_count
+  thresholds:
+    min: 4
+    max: 12
+  responsible_dept: 医务科
+  weitong_ref: 卫统1表-平均住院日
+  version: "2024"
+  tags: [重点]
+
+- code: Z02
+  name: 床位使用率
+  dimension: operational_efficiency
+  formula: 实际占用总床日数 / 实际开放总床日数 × 100%
+  unit: "%"
+  type: ratio
+  direction: target
+  sources:
+    - source: his
+      field: occupied_bed_days
+    - source: his
+      field: available_bed_days
+  thresholds:
+    target: 93
+    min: 75
+    max: 100
+  responsible_dept: 医务科
+  weitong_ref: 卫统1表-床位使用率
+  version: "2024"
+
+- code: Z03
+  name: 床位周转次数
+  dimension: operational_efficiency
+  formula: 出院人次 / 平均开放床位数
+  unit: 次
+  type: rate
+  direction: higher_better
+  sources:
+    - source: his
+      field: discharge_count
+    - source: his
+      field: avg_open_beds
+  thresholds:
+    min: 25
+    max: 60
+  responsible_dept: 医务科
+  version: "2024"
+
+- code: Z04
+  name: 每职工门急诊人次
+  dimension: operational_efficiency
+  formula: 门急诊人次 / 职工总数
+  unit: 人次
+  type: count
+  direction: higher_better
+  sources:
+    - source: his
+      field: outpatient_count
+    - source: finance
+      field: staff_count
+  thresholds:
+    min: 300
+    max: 1200
+  responsible_dept: 绩效办
+  version: "2024"
+
+- code: Z05
+  name: 每职工出院人次
+  dimension: operational_efficiency
+  formula: 出院人次 / 职工总数
+  unit: 人次
+  type: count
+  direction: higher_better
+  sources:
+    - source: his
+      field: discharge_count
+    - source: finance
+      field: staff_count
+  thresholds:
+    min: 20
+    max: 80
+  responsible_dept: 绩效办
+  version: "2024"
+
+- code: Z06
+  name: 每医师日均担负住院床日
+  dimension: operational_efficiency
+  formula: 实际占用总床日数 / 执业医师数 / 365
+  unit: 日
+  type: duration
+  direction: target
+  sources:
+    - source: his
+      field: occupied_bed_days
+    - source: finance
+      field: physician_count
+  thresholds:
+    target: 2.5
+    min: 1.5
+    max: 5.0
+  responsible_dept: 绩效办
+  version: "2024"
+
+- code: Z07
+  name: 每百张病床药师人数
+  dimension: operational_efficiency
+  formula: 药师数 / 床位数 × 100
+  unit: 人
+  type: count
+  direction: higher_better
+  sources:
+    - source: finance
+      field: pharmacist_count
+    - source: his
+      field: open_beds
+  thresholds:
+    min: 5
+    max: 12
+  responsible_dept: 药学部
+  version: "2024"
+
+- code: Z08
+  name: 医护比
+  dimension: operational_efficiency
+  formula: 执业医师数 / 注册护士数
+  unit: ""
+  type: ratio
+  direction: target
+  sources:
+    - source: finance
+      field: physician_count
+    - source: finance
+      field: nurse_count
+  thresholds:
+    target: 1.4
+    min: 1.0
+    max: 1.8
+  responsible_dept: 人事科
+  version: "2024"
+
+- code: Z09
+  name: 门诊收入占医疗收入比例
+  dimension: operational_efficiency
+  formula: 门诊收入 / 医疗收入 × 100%
+  unit: "%"
+  type: ratio
+  direction: target
+  sources:
+    - source: finance
+      field: outpatient_revenue
+    - source: finance
+      field: total_medical_revenue
+  thresholds:
+    target: 30
+    min: 15
+    max: 45
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z10
+  name: 医疗服务收入占医疗收入比例
+  dimension: operational_efficiency
+  formula: (医疗服务收入-药品-检查-化验-卫生材料) / 医疗收入 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: finance
+      field: service_revenue
+    - source: finance
+      field: total_medical_revenue
+  thresholds:
+    min: 25
+    max: 50
+  responsible_dept: 财务科
+  version: "2024"
+  tags: [重点]
+
+- code: Z11
+  name: 人员支出占业务支出比例
+  dimension: operational_efficiency
+  formula: 人员经费 / 业务支出 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: finance
+      field: staff_expenditure
+    - source: finance
+      field: business_expenditure
+  thresholds:
+    min: 30
+    max: 50
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z12
+  name: 万元收入能耗支出
+  dimension: operational_efficiency
+  formula: 能耗支出 / 医疗收入 × 10000
+  unit: 元
+  type: monetary
+  direction: lower_better
+  sources:
+    - source: finance
+      field: energy_cost
+    - source: finance
+      field: medical_revenue
+  thresholds:
+    min: 0
+    max: 120
+  responsible_dept: 后勤
+  version: "2024"
+
+- code: Z13
+  name: 医疗收入增幅
+  dimension: operational_efficiency
+  formula: (本年医疗收入 - 上年医疗收入) / 上年医疗收入 × 100%
+  unit: "%"
+  type: ratio
+  direction: target
+  sources:
+    - source: finance
+      field: medical_revenue
+  thresholds:
+    target: 8
+    min: 0
+    max: 25
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z14
+  name: 门诊次均费用增幅
+  dimension: operational_efficiency
+  formula: (本年门诊次均费用 - 上年门诊次均费用) / 上年门诊次均费用 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: finance
+      field: outpatient_avg_cost
+  thresholds:
+    min: -10
+    max: 8
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z15
+  name: 住院次均费用增幅
+  dimension: operational_efficiency
+  formula: (本年住院次均费用 - 上年住院次均费用) / 上年住院次均费用 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: finance
+      field: inpatient_avg_cost
+  thresholds:
+    min: -5
+    max: 8
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z16
+  name: 资产负债率
+  dimension: operational_efficiency
+  formula: 负债总额 / 资产总额 × 100%
+  unit: "%"
+  type: ratio
+  direction: lower_better
+  sources:
+    - source: finance
+      field: total_liability
+    - source: finance
+      field: total_asset
+  thresholds:
+    min: 0
+    max: 50
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z17
+  name: 医疗盈余率
+  dimension: operational_efficiency
+  formula: 医疗盈余 / 医疗收入 × 100%
+  unit: "%"
+  type: ratio
+  direction: target
+  sources:
+    - source: finance
+      field: medical_surplus
+    - source: finance
+      field: medical_revenue
+  thresholds:
+    target: 3
+    min: -10
+    max: 10
+  responsible_dept: 财务科
+  version: "2024"
+  tags: [重点]
+
+- code: Z18
+  name: 财政拨款收入占比
+  dimension: operational_efficiency
+  formula: 财政拨款收入 / 总收入 × 100%
+  unit: "%"
+  type: ratio
+  direction: target
+  sources:
+    - source: finance
+      field: fiscal_grant
+    - source: finance
+      field: total_revenue
+  thresholds:
+    target: 12
+    min: 5
+    max: 25
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: Z19
+  name: 总资产周转率
+  dimension: operational_efficiency
+  formula: 医疗收入 / 平均总资产
+  unit: 次
+  type: rate
+  direction: higher_better
+  sources:
+    - source: finance
+      field: medical_revenue
+    - source: finance
+      field: avg_total_asset
+  thresholds:
+    min: 0.6
+    max: 2.0
+  responsible_dept: 财务科
+  version: "2024"
+
+- code: C01
+  name: 卫生技术人员职称结构
+  dimension: sustainable_development
+  formula: 高级职称人数 / 卫技人员总数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: finance
+      field: senior_title_count
+    - source: finance
+      field: health_tech_count
+  thresholds:
+    min: 15
+    max: 40
+  responsible_dept: 人事科
+  version: "2024"
+
+- code: C02
+  name: 麻醉、儿科、重症、病理、中医医师占比
+  dimension: sustainable_development
+  formula: 五类紧缺医师数 / 执业医师总数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: finance
+      field: scarce_specialty_count
+    - source: finance
+      field: physician_count
+  thresholds:
+    min: 10
+    max: 30
+  responsible_dept: 人事科
+  version: "2024"
+
+- code: C03
+  name: 医护床位比
+  dimension: sustainable_development
+  formula: (执业医师数 + 注册护士数) / 开放床位数
+  unit: 人/床
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: finance
+      field: physician_count
+    - source: finance
+      field: nurse_count
+    - source: his
+      field: open_beds
+  thresholds:
+    min: 1.0
+    max: 2.0
+  responsible_dept: 人事科
+  version: "2024"
+
+- code: C04
+  name: 医院接受其他医院进修人数
+  dimension: sustainable_development
+  formula: 接收进修人员人次数
+  unit: 人次
+  type: count
+  direction: higher_better
+  sources:
+    - source: medical
+      field: trainee_count
+  thresholds:
+    min: 30
+    max: 500
+  responsible_dept: 科教科
+  version: "2024"
+
+- code: M01
+  name: 门诊患者满意度
+  dimension: satisfaction
+  formula: 门诊患者满意度调查得分（百分制）
+  unit: 分
+  type: score
+  direction: higher_better
+  sources:
+    - source: medical
+      field: outpatient_satisfaction_score
+  thresholds:
+    min: 80
+    max: 100
+  responsible_dept: 党办
+  weitong_ref: 卫统3表-满意度
+  version: "2024"
+  tags: [公示]
+
+- code: M02
+  name: 住院患者满意度
+  dimension: satisfaction
+  formula: 住院患者满意度调查得分（百分制）
+  unit: 分
+  type: score
+  direction: higher_better
+  sources:
+    - source: medical
+      field: inpatient_satisfaction_score
+  thresholds:
+    min: 80
+    max: 100
+  responsible_dept: 党办
+  weitong_ref: 卫统3表-满意度
+  version: "2024"
+  tags: [公示]
+
+- code: M03
+  name: 职工满意度
+  dimension: satisfaction
+  formula: 职工满意度调查得分（百分制）
+  unit: 分
+  type: score
+  direction: higher_better
+  sources:
+    - source: medical
+      field: staff_satisfaction_score
+  thresholds:
+    min: 75
+    max: 100
+  responsible_dept: 党办
+  version: "2024"
+
+- code: M04
+  name: 投诉处理及时率
+  dimension: satisfaction
+  formula: 按时回复投诉数 / 投诉总数 × 100%
+  unit: "%"
+  type: ratio
+  direction: higher_better
+  sources:
+    - source: medical
+      field: on_time_reply_count
+    - source: medical
+      field: complaint_count
+  thresholds:
+    min: 90
+    max: 100
+  responsible_dept: 党办
+  version: "2024"

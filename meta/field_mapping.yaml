@@ -1,0 +1,397 @@
+# 字段映射层（指标 ↔ 多源字段）
+#
+# 本文件定义：
+#   - source_types         : 各 source_type 的中文名 / 库表映射
+#   - field_aliases        : 各 source_type 下字段中文名 ↔ loader 用的 metric_key
+#   - unit_conversions     : 单位换算因子（用于 院内源 vs 国考口径 归一）
+#   - formula_types        : 支持的公式类型
+#   - indicator_mappings   : 每条指标的显式 mapping（覆盖/补充 kpi_indicators.yaml 中的 sources）
+#   - default_mapping      : 当 indicator_mappings 没有显式配置时的默认启发式
+#
+# FieldMapper 会优先使用 indicator_mappings[code]；
+# 若没有显式配置，会回退到默认启发式（按 sources 顺序：前一半视为分子，后一半视为分母）。
+#
+# 版本：2024
+
+version: "2024"
+
+# ---------------------------------------------------------------------------
+# 数据源类型 → 库表
+# ---------------------------------------------------------------------------
+source_types:
+  national_kpi:
+    cn_name: "国考报表"
+    table: "national_kpi_facts"
+    value_column: "value"
+    key_column: "indicator_code"
+  weitong:
+    cn_name: "卫统4表"
+    table: "weitong_facts"
+    value_column: "value"
+    key_column: "weitong_code"
+  emr:
+    cn_name: "病案首页"
+    table: "hospital_src_facts"
+    value_column: "value"
+    key_column: "metric_key"
+    source_type_filter: "emr"
+  his:
+    cn_name: "HIS系统"
+    table: "hospital_src_facts"
+    value_column: "value"
+    key_column: "metric_key"
+    source_type_filter: "his"
+  finance:
+    cn_name: "财务系统"
+    table: "hospital_src_facts"
+    value_column: "value"
+    key_column: "metric_key"
+    source_type_filter: "finance"
+  medical:
+    cn_name: "医务台账"
+    table: "hospital_src_facts"
+    value_column: "value"
+    key_column: "metric_key"
+    source_type_filter: "medical"
+  ris:
+    cn_name: "RIS影像系统"
+    table: "hospital_src_facts"
+    value_column: "value"
+    key_column: "metric_key"
+    source_type_filter: "ris"
+
+# ---------------------------------------------------------------------------
+# 字段别名（中文/旧名 → loader 标准名）
+# 用于：把指标 YAML 的 sources[*].field 翻译成对应 loader 的 metric_key
+# ---------------------------------------------------------------------------
+field_aliases:
+  emr:
+    surgery_flag: surgery_count
+    discharge_count: discharge_count
+    minimally_invasive_flag: minimally_invasive_count
+    surgery_grade4_count: surgery_grade4_count
+    surgery_grade3_count: surgery_grade3_count
+    complication_count: complication_count
+    type1_infection_count: type1_infection_count
+    type1_surgery_count: type1_surgery_count
+    death_count: death_count
+    surgery_death_count: surgery_death_count
+    pathway_entry_count: pathway_entry_count
+    pathway_complete_count: pathway_complete_count
+    readmission_30d_count: readmission_30d_count
+    correct_primary_dx_count: correct_primary_dx_count
+    critical_admission_count: critical_admission_count
+    avg_length_of_stay: avg_length_of_stay
+  his:
+    total_bed_days: inpatient_bed_days
+    avg_length_of_stay: avg_length_of_stay
+    discharge_count: discharge_count
+    bed_occupancy_rate: bed_occupancy_rate
+    open_bed_days: open_bed_days
+    outpatient_visits: outpatient_visits
+    order_count: order_count
+    prescription_count: prescription_count
+    total_charges: total_charges
+  finance:
+    total_medical_revenue: medical_revenue
+    service_revenue: service_revenue
+    drug_revenue: drug_revenue
+    exam_revenue: exam_revenue
+    lab_revenue: lab_revenue
+    material_revenue: material_revenue
+    total_revenue: total_revenue
+    total_cost: total_cost
+    personnel_cost: personnel_cost
+    energy_cost: energy_cost
+    medical_surplus: medical_surplus
+    total_liability: total_debt
+    total_asset: total_assets
+    avg_total_asset: total_assets
+    fiscal_grant: fiscal_grant
+  medical:
+    rescue_count: rescue_count
+    rescue_success_count: rescue_success_count
+    surgery_count: surgery_count
+    emergency_critical_count: emergency_critical_count
+    medical_incident_count: medical_incident_count
+    complaint_count: complaint_count
+    antibiotic_ddds: antibiotic_ddds
+    antibiotic_user_count: antibiotic_user_count
+    essential_drug_user_count: essential_drug_user_count
+    inpatient_days_for_antibiotic: inpatient_days_for_antibiotic
+  ris:
+    exam_count: exam_count
+    positive_count: positive_count
+  weitong:
+    # 卫统表 1-4 表的编号不在本字段别名中维护；通过 kpi_indicators.yaml 的 weitong_ref 关联
+
+# ---------------------------------------------------------------------------
+# 单位换算（用于把源数据单位转换为指标单位）
+# ---------------------------------------------------------------------------
+unit_conversions:
+  - from_unit: "元"
+    to_unit: "万元"
+    factor: 0.0001
+  - from_unit: "万元"
+    to_unit: "元"
+    factor: 10000.0
+  - from_unit: "千"
+    to_unit: "个"
+    factor: 1000.0
+  - from_unit: "个"
+    to_unit: "千"
+    factor: 0.001
+  - from_unit: "万"
+    to_unit: "个"
+    factor: 10000.0
+
+# ---------------------------------------------------------------------------
+# 公式类型
+# ---------------------------------------------------------------------------
+formula_types:
+  ratio:
+    description: "ratio = numerator / denominator × scale（用于 %、‰、次/百等）"
+    default_scale: 100.0
+  count:
+    description: "直接使用单值（取第一个 source 的 value）"
+    default_scale: 1.0
+  weighted_sum:
+    description: "对所有 sources 求和"
+    default_scale: 1.0
+  yoy_change:
+    description: "(current - prior) / prior × 100（同比变化率）"
+    default_scale: 100.0
+  subtraction:
+    description: "a - b（差值），如医疗服务收入占比中 (service - drug - exam - lab - material)"
+    default_scale: 1.0
+
+# ---------------------------------------------------------------------------
+# 指标显式 mapping（按国考 55 项编号）
+# 未列出的指标会回退到 default_mapping 启发式
+# ---------------------------------------------------------------------------
+indicator_mappings:
+  # ---- 医疗质量（K01-K28）----
+  K01:
+    # 出院患者手术占比 = 手术出院人次 / 出院患者总人次 × 100%
+    formula_type: ratio
+    numerator: [{source: emr, field: surgery_count}]
+    denominator: [{source: emr, field: discharge_count}]
+    scale: 100.0
+  K02:
+    # 出院患者微创手术占比
+    formula_type: ratio
+    numerator: [{source: emr, field: minimally_invasive_count}]
+    denominator: [{source: emr, field: discharge_count}]
+    scale: 100.0
+  K03:
+    # 出院患者四级手术占比
+    formula_type: ratio
+    numerator: [{source: emr, field: surgery_grade4_count}]
+    denominator: [{source: emr, field: discharge_count}]
+    scale: 100.0
+  K04:
+    # 手术患者并发症发生率
+    formula_type: ratio
+    numerator: [{source: emr, field: complication_count}]
+    denominator: [{source: emr, field: surgery_count}]
+    scale: 100.0
+  K05:
+    # I类切口手术部位感染率
+    formula_type: ratio
+    numerator: [{source: emr, field: type1_infection_count}]
+    denominator: [{source: emr, field: type1_surgery_count}]
+    scale: 100.0
+  K06:
+    # 手术患者住院死亡率（低频指标，回退到默认）
+    formula_type: ratio
+    numerator: [{source: emr, field: death_count}]
+    denominator: [{source: emr, field: discharge_count}]
+    scale: 100.0
+  K09:
+    # 抢救成功率
+    formula_type: ratio
+    numerator: [{source: medical, field: rescue_success_count}]
+    denominator: [{source: medical, field: rescue_count}]
+    scale: 100.0
+  K10:
+    # 手术死亡率
+    formula_type: ratio
+    numerator: [{source: emr, field: surgery_death_count}]
+    denominator: [{source: emr, field: surgery_count}]
+    scale: 100.0
+  K11:
+    # 临床路径入径率
+    formula_type: ratio
+    numerator: [{source: emr, field: pathway_entry_count}]
+    denominator: [{source: emr, field: discharge_count}]
+    scale: 100.0
+  K12:
+    # 临床路径完成率
+    formula_type: ratio
+    numerator: [{source: emr, field: pathway_complete_count}]
+    denominator: [{source: emr, field: pathway_entry_count}]
+    scale: 100.0
+  K13:
+    # 30天再入院率
+    formula_type: ratio
+    numerator: [{source: emr, field: readmission_30d_count}]
+    denominator: [{source: emr, field: discharge_count}]
+    scale: 100.0
+  K16:
+    # 微创手术占比 (院内口径)
+    formula_type: ratio
+    numerator: [{source: emr, field: minimally_invasive_count}]
+    denominator: [{source: emr, field: surgery_count}]
+    scale: 100.0
+
+  # ---- 运营效率（Z01-Z19）----
+  Z01:
+    # 平均住院日 = 出院者占用总床日数 / 出院人次
+    # 这里 field 故意写成 friendly name "total_bed_days"，由 field_aliases 翻译成 inpatient_bed_days
+    formula_type: ratio
+    numerator: [{source: his, field: total_bed_days}]
+    denominator: [{source: his, field: discharge_count}]
+    scale: 1.0
+  Z02:
+    # 床位使用率 = 占用床日 / 开放床日 × 100%
+    formula_type: ratio
+    numerator: [{source: his, field: inpatient_bed_days}]
+    denominator: [{source: his, field: open_bed_days}]
+    scale: 100.0
+  Z04:
+    # 每职工门急诊人次（需要职工数；回退到默认）
+    formula_type: ratio
+    numerator: [{source: his, field: outpatient_visits}]
+    denominator: [{source: finance, field: health_tech_count}]
+    scale: 1.0
+  Z05:
+    # 每职工出院人次
+    formula_type: ratio
+    numerator: [{source: his, field: discharge_count}]
+    denominator: [{source: finance, field: health_tech_count}]
+    scale: 1.0
+  Z07:
+    # 每百张病床药师人数
+    formula_type: ratio
+    numerator: [{source: finance, field: pharmacist_count}]
+    denominator: [{source: his, field: open_bed_days}]
+    scale: 100.0
+  Z09:
+    # 门诊收入占医疗收入比例
+    formula_type: ratio
+    numerator: [{source: finance, field: outpatient_revenue}]
+    denominator: [{source: finance, field: medical_revenue}]
+    scale: 100.0
+  Z10:
+    # 医疗服务收入占医疗收入比例 = (服务-药品-检查-化验-材料)/医疗收入 × 100%
+    formula_type: subtraction
+    parts:
+      - {role: plus, source: finance, field: service_revenue}
+      - {role: minus, source: finance, field: drug_revenue}
+      - {role: minus, source: finance, field: exam_revenue}
+      - {role: minus, source: finance, field: lab_revenue}
+      - {role: minus, source: finance, field: material_revenue}
+    denominator: [{source: finance, field: medical_revenue}]
+    scale: 100.0
+  Z11:
+    # 人员支出占业务支出比例
+    formula_type: ratio
+    numerator: [{source: finance, field: personnel_cost}]
+    denominator: [{source: finance, field: total_cost}]
+    scale: 100.0
+  Z12:
+    # 万元收入能耗支出 = 能耗支出 / 医疗收入 × 10000
+    formula_type: ratio
+    numerator: [{source: finance, field: energy_cost}]
+    denominator: [{source: finance, field: medical_revenue}]
+    scale: 10000.0
+  Z13:
+    # 医疗收入增幅（同比）
+    formula_type: yoy_change
+    target_source: {source: finance, field: medical_revenue}
+    scale: 100.0
+  Z14:
+    # 门诊次均费用增幅
+    formula_type: yoy_change
+    target_source: {source: finance, field: outpatient_avg_charge}
+    scale: 100.0
+  Z15:
+    # 住院次均费用增幅
+    formula_type: yoy_change
+    target_source: {source: finance, field: inpatient_avg_charge}
+    scale: 100.0
+  Z16:
+    # 资产负债率 = 负债总额 / 资产总额 × 100%
+    formula_type: ratio
+    numerator: [{source: finance, field: total_debt}]
+    denominator: [{source: finance, field: total_assets}]
+    scale: 100.0
+  Z17:
+    # 医疗盈余率 = 医疗盈余 / 医疗收入 × 100%
+    formula_type: ratio
+    numerator: [{source: finance, field: medical_surplus}]
+    denominator: [{source: finance, field: medical_revenue}]
+    scale: 100.0
+  Z18:
+    # 财政拨款收入占比
+    formula_type: ratio
+    numerator: [{source: finance, field: fiscal_grant}]
+    denominator: [{source: finance, field: total_revenue}]
+    scale: 100.0
+  Z19:
+    # 总资产周转率 = 医疗收入 / 平均总资产
+    formula_type: ratio
+    numerator: [{source: finance, field: medical_revenue}]
+    denominator: [{source: finance, field: total_assets}]
+    scale: 1.0
+
+  # ---- 持续发展（C01-C04）----
+  C01:
+    # 卫生技术人员职称结构 = 高级职称 / 卫技人员总数 × 100%
+    formula_type: ratio
+    numerator: [{source: finance, field: senior_title_count}]
+    denominator: [{source: finance, field: health_tech_count}]
+    scale: 100.0
+
+# ---------------------------------------------------------------------------
+# 默认 mapping（启发式）：未在 indicator_mappings 中显式配置的指标，按以下规则推导
+# ---------------------------------------------------------------------------
+default_mapping:
+  # 公式类型推断（按 type 字段）
+  type_to_formula:
+    ratio: ratio
+    rate: ratio
+    count: count
+    duration: ratio
+    monetary: ratio
+    score: count
+    weighted_sum: weighted_sum
+  # ratio 公式默认 scale
+  ratio_scale: 100.0
+  # 默认 roles 分配（ratio 类型）：
+  #   sources 数量 ≥ 2 : 前一半 numerator，后一半 denominator
+  #   sources 数量 == 1: 单值
+  #   sources 数量 == 3: 第 1 个 numerator，第 2 个 denominator，第 3 个 numerator（多数字相加再除）
+  role_strategy: "split_half"
+
+# ---------------------------------------------------------------------------
+# 跨源优先级：当一个指标在多个源都有数据时的取值优先级
+# 数值越大优先级越高
+# ---------------------------------------------------------------------------
+source_priority:
+  national_kpi: 100   # 国考填报为最高优先级
+  weitong: 90         # 卫统次之
+  emr: 80             # 病案首页
+  medical: 75
+  finance: 70
+  his: 60
+  ris: 50
+
+# ---------------------------------------------------------------------------
+# 取值规则：当同一指标从同一源的不同字段都能取到值时的合并策略
+#   - first : 取第一个非空
+#   - sum   : 求和
+#   - max   : 取最大
+#   - avg   : 平均
+# ---------------------------------------------------------------------------
+multi_field_strategy: first
